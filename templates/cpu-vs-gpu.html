@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CPU vs GPU — Understanding the Difference</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      background: #050811;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #050811;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" width="1080" height="1920"></canvas>
+
+  <script>
+    /**
+     * RenderFrame Studio Standard Animation Template
+     * Title: CPU vs GPU — Understanding the Difference
+     * Resolution: 1080 x 1920 (9:16 Vertical)
+     * Duration: 51 Seconds (7 Scenes)
+     * All graphics are drawn with pure deterministic mathematics.
+     */
+
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const W = 1080;
+    const H = 1920;
+
+    // Helper math utilities
+    function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
+    function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+    function easeInOutQuad(x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    // Deterministic pseudo-random number generator
+    function pseudoHash(n) {
+      const sin = Math.sin(n) * 43758.5453123;
+      return sin - Math.floor(sin);
+    }
+
+    // Word-wrapping text helper so text never overflows box boundaries
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = String(text || '').split(/\s+/);
+      let line = '';
+      let cursorY = y;
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line ? line + ' ' + words[i] : words[i];
+        if (ctx.measureText(testLine).width > maxWidth && line) {
+          ctx.fillText(line, x, cursorY);
+          line = words[i];
+          cursorY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, x, cursorY);
+      }
+    }
+
+    // Shared circuit board background renderer
+    function drawCircuitBackground(ctx, t, alpha = 0.35) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#1e3a5f';
+      ctx.lineWidth = 2;
+
+      // Grid background
+      const gridSize = 80;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += gridSize) {
+        ctx.moveTo(x, 0); ctx.lineTo(x, H);
+      }
+      for (let y = 0; y <= H; y += gridSize) {
+        ctx.moveTo(0, y); ctx.lineTo(W, y);
+      }
+      ctx.stroke();
+
+      // Animated glowing circuit tracks
+      ctx.strokeStyle = '#2F8CFF';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#2F8CFF';
+      ctx.shadowBlur = 10;
+
+      const trackCount = 12;
+      for (let i = 0; i < trackCount; i++) {
+        const seed = i * 137.5;
+        const startX = (pseudoHash(seed) * W);
+        const startY = (pseudoHash(seed + 1) * H);
+        const length = 200 + pseudoHash(seed + 2) * 300;
+        const progress = (t * 0.4 + pseudoHash(seed + 3)) % 1;
+
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(startX, startY + length * 0.5);
+        ctx.lineTo(startX + (i % 2 === 0 ? 80 : -80), startY + length);
+        ctx.stroke();
+
+        // Pulsing data packet
+        const headY = startY + length * progress;
+        ctx.fillStyle = '#60a5fa';
+        ctx.beginPath();
+        ctx.arc(startX, headY, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Standardized scenes array for scene inspector & timeline
+    const scenes = [
+      {
+        id: "scene-1",
+        number: 1,
+        title: "Introduction",
+        duration: 6,
+        vo: "Every computer relies on powerful processors to perform millions of operations. But CPUs and GPUs work in very different ways.",
+        draw: (ctx, t, globalTime) => {
+          // Background
+          const bgGrad = ctx.createRadialGradient(W/2, H/2, 100, W/2, H/2, 1100);
+          bgGrad.addColorStop(0, '#0a162b');
+          bgGrad.addColorStop(1, '#040711');
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, W, H);
+
+          drawCircuitBackground(ctx, globalTime, 0.4);
+
+          const enterProgress = easeOutCubic(clamp(t / 1.5, 0, 1));
+
+          // Header Badge
+          ctx.save();
+          ctx.globalAlpha = enterProgress;
+          ctx.fillStyle = 'rgba(47, 140, 255, 0.15)';
+          ctx.strokeStyle = '#2F8CFF';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(W/2 - 200, 240, 400, 56, 28);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#60a5fa';
+          ctx.font = '600 24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('COMPUTER ARCHITECTURE', W/2, 276);
+
+          // Main Titles
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 84px sans-serif';
+          ctx.shadowColor = 'rgba(47, 140, 255, 0.6)';
+          ctx.shadowBlur = 25;
+          ctx.fillText('CPU vs GPU', W/2, 390);
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '400 32px sans-serif';
+          ctx.fillText('Understanding the Difference', W/2, 450);
+
+          // Glowing Dual Chips (CPU left, GPU right)
+          const chipSpacing = lerp(450, 240, enterProgress);
+          const cpuX = W/2 - chipSpacing;
+          const gpuX = W/2 + chipSpacing;
+          const chipY = 960 + Math.sin(t * 2) * 15;
+
+          // CPU Chip
+          drawChipBox(ctx, cpuX, chipY, 320, 320, 'CPU', '#2F8CFF', '#0e2444', 4);
+
+          // GPU Chip
+          drawChipBox(ctx, gpuX, chipY, 320, 320, 'GPU', '#10B981', '#063327', 64);
+
+          // Energy bridge connecting them
+          const energyPulse = (Math.sin(t * 5) + 1) / 2;
+          ctx.strokeStyle = `rgba(255, 138, 31, ${0.4 + energyPulse * 0.6})`;
+          ctx.lineWidth = 6;
+          ctx.shadowColor = '#FF8A1F';
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.moveTo(cpuX + 160, chipY);
+          ctx.lineTo(gpuX - 160, chipY);
+          ctx.stroke();
+
+          // Subtitle card at bottom
+          ctx.fillStyle = 'rgba(17, 24, 39, 0.85)';
+          ctx.strokeStyle = '#253247';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(100, 1480, 880, 220, 24);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#F5F7FA';
+          ctx.font = '500 28px sans-serif';
+          ctx.textAlign = 'center';
+          drawWrappedText(
+            ctx,
+            '"Every computer relies on powerful processors to perform millions of operations. But CPUs and GPUs work in very different ways."',
+            W/2,
+            1555,
+            800,
+            40
+          );
+          ctx.restore();
+        }
+      },
+      {
+        id: "scene-2",
+        number: 2,
+        title: "What is a CPU?",
+        duration: 7,
+        vo: "A CPU, or Central Processing Unit, is the brain of a computer. It handles complex instructions and manages different tasks efficiently.",
+        draw: (ctx, t, globalTime) => {
+          ctx.fillStyle = '#060B17';
+          ctx.fillRect(0, 0, W, H);
+          drawCircuitBackground(ctx, globalTime, 0.3);
+
+          const enter = easeOutCubic(clamp(t / 1.2, 0, 1));
+
+          // Title
+          ctx.save();
+          ctx.fillStyle = '#2F8CFF';
+          ctx.font = '700 32px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('CENTRAL PROCESSING UNIT', W/2, 220);
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 68px sans-serif';
+          ctx.fillText('The Brain of the Computer', W/2, 300);
+
+          // Central CPU Chip Large
+          const chipX = W/2;
+          const chipY = 780;
+          drawDetailedCpu(ctx, chipX, chipY, 480, t);
+
+          // Sequential Pipeline Visualizer
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.strokeStyle = '#2F8CFF';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(100, 1160, 880, 240, 20);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#60a5fa';
+          ctx.font = '600 24px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('SEQUENTIAL INSTRUCTION PIPELINE (Low Latency)', 140, 1210);
+
+          // Moving instruction blocks
+          const instructions = ['Fetch Instruction', 'Decode Opcode', 'Execute Logic', 'Writeback Cache'];
+          const blockWidth = 175;
+          const blockHeight = 85;
+          const startX = 140;
+          const queueOffset = (t * 80) % (blockWidth + 20);
+
+          for (let i = 0; i < 4; i++) {
+            const bx = startX + i * (blockWidth + 20);
+            const by = 1245;
+            const isActive = i === 2;
+
+            ctx.fillStyle = isActive ? 'rgba(47, 140, 255, 0.4)' : 'rgba(30, 41, 59, 0.8)';
+            ctx.strokeStyle = isActive ? '#60a5fa' : '#334155';
+            ctx.lineWidth = isActive ? 3 : 1;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, blockWidth, blockHeight, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = isActive ? '#FFFFFF' : '#94A3B8';
+            ctx.font = '600 17px sans-serif';
+            ctx.textAlign = 'center';
+            drawWrappedText(ctx, instructions[i], bx + blockWidth/2, by + 36, blockWidth - 20, 22);
+          }
+
+          // Stat boxes
+          drawStatCard(ctx, 100, 1460, 420, 140, 'FEW POWERFUL CORES', '4 to 16 High-Clock Cores', '#2F8CFF');
+          drawStatCard(ctx, 560, 1460, 420, 140, 'CLOCK SPEED', 'Up to 5.8 GHz Frequency', '#10B981');
+
+          // VO Card
+          drawVoBar(ctx, 'Handles complex instructions, branch prediction, and OS multitasking.');
+          ctx.restore();
+        }
+      },
+      {
+        id: "scene-3",
+        number: 3,
+        title: "What is a GPU?",
+        duration: 7,
+        vo: "A GPU, or Graphics Processing Unit, contains many smaller processing cores that can perform thousands of operations simultaneously.",
+        draw: (ctx, t, globalTime) => {
+          ctx.fillStyle = '#05110d';
+          ctx.fillRect(0, 0, W, H);
+          drawCircuitBackground(ctx, globalTime, 0.3);
+
+          ctx.save();
+          ctx.fillStyle = '#10B981';
+          ctx.font = '700 32px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('GRAPHICS PROCESSING UNIT', W/2, 220);
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 68px sans-serif';
+          ctx.fillText('Massive Parallel Power', W/2, 300);
+
+          // Central GPU Die with Hundreds of Micro-cores
+          drawDetailedGpu(ctx, W/2, 780, 520, t);
+
+          // Parallel Stream Visualizer
+          ctx.fillStyle = 'rgba(6, 35, 27, 0.85)';
+          ctx.strokeStyle = '#10B981';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(100, 1160, 880, 240, 20);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#34d399';
+          ctx.font = '600 24px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('PARALLEL COMPUTATION THREADS (High Throughput)', 140, 1210);
+
+          // 24 simultaneous thread streams
+          const threadCols = 12;
+          for (let c = 0; c < threadCols; c++) {
+            const tx = 150 + c * 68;
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(tx, 1245);
+            ctx.lineTo(tx, 1360);
+            ctx.stroke();
+
+            // Flowing packets
+            const packetY = 1245 + ((t * 120 + c * 35) % 115);
+            ctx.fillStyle = '#6ee7b7';
+            ctx.shadowColor = '#10B981';
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(tx, packetY, 5, 0, Math.PI*2);
+            ctx.fill();
+          }
+          ctx.shadowBlur = 0;
+
+          drawStatCard(ctx, 100, 1460, 420, 140, 'THOUSANDS OF CORES', 'Up to 16,384 CUDA / Stream Cores', '#10B981');
+          drawStatCard(ctx, 560, 1460, 420, 140, 'THROUGHPUT', 'Teraflops of Parallel Math', '#2F8CFF');
+
+          drawVoBar(ctx, 'Optimized for taking huge batches of data and executing identical operations.');
+          ctx.restore();
+        }
+      },
+      {
+        id: "scene-4",
+        number: 4,
+        title: "CPU vs GPU",
+        duration: 8,
+        vo: "The biggest difference is how they process information. CPUs focus on powerful individual operations, while GPUs excel at performing many similar operations in parallel.",
+        draw: (ctx, t, globalTime) => {
+          ctx.fillStyle = '#080E1B';
+          ctx.fillRect(0, 0, W, H);
+          drawCircuitBackground(ctx, globalTime, 0.25);
+
+          ctx.save();
+          ctx.fillStyle = '#F5F7FA';
+          ctx.font = '800 64px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Architectural Comparison', W/2, 220);
+
+          // Split Screen Containers
+          // Left: CPU
+          ctx.fillStyle = 'rgba(14, 36, 68, 0.7)';
+          ctx.strokeStyle = '#2F8CFF';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(80, 310, 430, 800, 24);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#2F8CFF';
+          ctx.font = '700 36px sans-serif';
+          ctx.fillText('CPU', 295, 380);
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '500 20px sans-serif';
+          ctx.fillText('Sequential Task Master', 295, 420);
+
+          // Draw 4 Large Heavy Cores
+          for (let row = 0; row < 2; row++) {
+            for (let col = 0; col < 2; col++) {
+              const cx = 130 + col * 175;
+              const cy = 470 + row * 175;
+              ctx.fillStyle = '#1e293b';
+              ctx.strokeStyle = '#60a5fa';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.roundRect(cx, cy, 150, 150, 16);
+              ctx.fill();
+              ctx.stroke();
+
+              const pulse = Math.sin(t * 4 + row + col) * 0.3 + 0.7;
+              ctx.fillStyle = `rgba(47, 140, 255, ${pulse})`;
+              ctx.font = '700 22px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('CORE ' + (row*2 + col + 1), cx + 75, cy + 70);
+              ctx.font = '500 16px sans-serif';
+              ctx.fillStyle = '#94A3B8';
+              ctx.fillText('Complex ALU', cx + 75, cy + 100);
+            }
+          }
+
+          ctx.fillStyle = '#F5F7FA';
+          ctx.font = '600 22px sans-serif';
+          ctx.fillText('• Low Latency Focus', 295, 880);
+          ctx.fillText('• Huge Cache Memory', 295, 930);
+          ctx.fillText('• Deep Branch Prediction', 295, 980);
+          ctx.fillText('• General Purpose OS', 295, 1030);
+
+          // Right: GPU
+          ctx.fillStyle = 'rgba(6, 51, 39, 0.7)';
+          ctx.strokeStyle = '#10B981';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(570, 310, 430, 800, 24);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#10B981';
+          ctx.font = '700 36px sans-serif';
+          ctx.fillText('GPU', 785, 380);
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '500 20px sans-serif';
+          ctx.fillText('Massive Parallel Matrix', 785, 420);
+
+          // Draw Grid of 64 Micro-Cores
+          const gridStartX = 605;
+          const gridStartY = 460;
+          for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+              const mx = gridStartX + c * 45;
+              const my = gridStartY + r * 45;
+              const active = (Math.sin(t * 6 + r * 2 + c) > -0.2);
+
+              ctx.fillStyle = active ? '#10B981' : '#064e3b';
+              ctx.fillRect(mx, my, 36, 36);
+            }
+          }
+
+          ctx.fillStyle = '#F5F7FA';
+          ctx.font = '600 22px sans-serif';
+          ctx.fillText('• High Bandwidth Focus', 785, 880);
+          ctx.fillText('• Thousands of ALUs', 785, 930);
+          ctx.fillText('• SIMD / SIMT Pipelines', 785, 980);
+          ctx.fillText('• Matrix & Vector Math', 785, 1030);
+
+          // Bottom Summary Banner
+          ctx.fillStyle = 'rgba(17, 24, 39, 0.9)';
+          ctx.strokeStyle = '#FF8A1F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(80, 1160, 920, 220, 20);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#FF8A1F';
+          ctx.font = '700 28px sans-serif';
+          ctx.fillText('THE ANALOGY', W/2, 1208);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '500 23px sans-serif';
+          drawWrappedText(ctx, 'CPU: A team of 4 brilliant math professors solving complex problems.', W/2, 1255, 840, 32);
+          drawWrappedText(ctx, 'GPU: An army of 1,000 students doing basic multiplication in unison.', W/2, 1322, 840, 32);
+
+          drawVoBar(ctx, 'CPUs focus on individual latency, while GPUs excel at massive throughput.');
+          ctx.restore();
+        }
+      },
+      {
+        id: "scene-5",
+        number: 5,
+        title: "Real-World Applications",
+        duration: 8,
+        vo: "CPUs manage everyday computer operations, while GPUs power modern gaming, artificial intelligence, machine learning, and scientific simulations.",
+        draw: (ctx, t, globalTime) => {
+          ctx.fillStyle = '#060B14';
+          ctx.fillRect(0, 0, W, H);
+          drawCircuitBackground(ctx, globalTime, 0.25);
+
+          ctx.save();
+          ctx.fillStyle = '#FF8A1F';
+          ctx.font = '700 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('WORKLOAD SPECIALIZATION', W/2, 220);
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 64px sans-serif';
+          ctx.fillText('Real-World Applications', W/2, 300);
+
+          // 4 App Cards
+          const apps = [
+            { title: "3D Gaming & Raytracing", type: "GPU DOMINATED", color: "#10B981", icon: "🎮", desc: "Rendering millions of polygons & lighting rays every second." },
+            { title: "Artificial Intelligence", type: "GPU ACCELERATED", color: "#8B5CF6", icon: "🧠", desc: "Training LLMs and neural networks via tensor matrix calculations." },
+            { title: "Operating System & Apps", type: "CPU DRIVEN", color: "#2F8CFF", icon: "💻", desc: "File management, logic trees, compilation, and user interaction." },
+            { title: "Scientific Simulations", type: "HYBRID ACCELERATION", color: "#EC4899", icon: "🔬", desc: "Molecular dynamics, astrophysics, and climate modeling." }
+          ];
+
+          for (let i = 0; i < 4; i++) {
+            const cardX = 100;
+            const cardY = 380 + i * 240;
+            const app = apps[i];
+            const enter = clamp((t - i * 0.3) / 0.8, 0, 1);
+            const slide = (1 - easeOutCubic(enter)) * 60;
+
+            ctx.save();
+            ctx.translate(slide, 0);
+            ctx.fillStyle = 'rgba(17, 24, 39, 0.85)';
+            ctx.strokeStyle = app.color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(cardX, cardY, 880, 200, 20);
+            ctx.fill();
+            ctx.stroke();
+
+            // Icon bubble
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.beginPath();
+            ctx.arc(cardX + 90, cardY + 100, 55, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '50px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(app.icon, cardX + 90, cardY + 118);
+
+            // Text
+            ctx.textAlign = 'left';
+            ctx.fillStyle = app.color;
+            ctx.font = '700 20px sans-serif';
+            ctx.fillText(app.type, cardX + 180, cardY + 65);
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '700 32px sans-serif';
+            ctx.fillText(app.title, cardX + 180, cardY + 110);
+
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = '400 21px sans-serif';
+            drawWrappedText(ctx, app.desc, cardX + 180, cardY + 146, 660, 28);
+            ctx.restore();
+          }
+
+          drawVoBar(ctx, 'From running spreadsheets to training foundation models, each processor shines.');
+          ctx.restore();
+        }
+      },
+      {
+        id: "scene-6",
+        number: 6,
+        title: "How They Work Together",
+        duration: 7,
+        vo: "In modern computers, CPUs and GPUs work together. The CPU manages tasks and sends computational workloads to the GPU when parallel processing is beneficial.",
+        draw: (ctx, t, globalTime) => {
+          ctx.fillStyle = '#050914';
+          ctx.fillRect(0, 0, W, H);
+          drawCircuitBackground(ctx, globalTime, 0.35);
+
+          ctx.save();
+          ctx.fillStyle = '#2F8CFF';
+          ctx.font = '700 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('SYMBIOTIC COMPUTING', W/2, 220);
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 64px sans-serif';
+          ctx.fillText('How They Work Together', W/2, 300);
+
+          // Top CPU (Orchestrator)
+          const cpuY = 560;
+          drawChipBox(ctx, W/2, cpuY, 340, 220, 'CPU (Manager)', '#2F8CFF', '#0d2242', 4);
+
+          // Bottom GPU (Accelerator)
+          const gpuY = 1180;
+          drawChipBox(ctx, W/2, gpuY, 340, 220, 'GPU (Worker)', '#10B981', '#063327', 32);
+
+          // High Speed Interconnect (PCIe Bus / NVLink)
+          const busX = W/2;
+          const busTop = cpuY + 110;
+          const busBottom = gpuY - 110;
+
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 24;
+          ctx.beginPath();
+          ctx.moveTo(busX - 60, busTop); ctx.lineTo(busX - 60, busBottom);
+          ctx.moveTo(busX + 60, busTop); ctx.lineTo(busX + 60, busBottom);
+          ctx.stroke();
+
+          // Bus Label
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.strokeStyle = '#FF8A1F';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(busX - 160, (busTop + busBottom)/2 - 35, 320, 70, 16);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#FF8A1F';
+          ctx.font = '700 22px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('PCIe 5.0 / NVLINK BUS', busX, (busTop + busBottom)/2 + 8);
+
+          // Flowing work packets downward
+          const packetCount = 8;
+          for (let i = 0; i < packetCount; i++) {
+            const p = ((t * 0.8 + i / packetCount) % 1);
+            const py = lerp(busTop, busBottom, p);
+
+            ctx.fillStyle = '#60a5fa';
+            ctx.shadowColor = '#2F8CFF';
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(busX - 60, py, 10, 0, Math.PI * 2);
+            ctx.arc(busX + 60, py, 10, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.shadowBlur = 0;
+
+          // Workflow description cards
+          drawStatCard(ctx, 100, 1460, 420, 140, 'STEP 1: DISPATCH', 'CPU coordinates logic & dispatches matrices', '#2F8CFF');
+          drawStatCard(ctx, 560, 1460, 420, 140, 'STEP 2: ACCELERATE', 'GPU processes parallel threads & returns output', '#10B981');
+
+          drawVoBar(ctx, 'The CPU acts as the master conductor, offloading heavy mathematical tasks to the GPU.');
+          ctx.restore();
+        }
+      },
+      {
+        id: "scene-7",
+        number: 7,
+        title: "Conclusion",
+        duration: 8,
+        vo: "Both processors are essential to modern computing. The CPU provides flexibility, while the GPU delivers massive parallel processing power.",
+        draw: (ctx, t, globalTime) => {
+          ctx.fillStyle = '#060B18';
+          ctx.fillRect(0, 0, W, H);
+          drawCircuitBackground(ctx, globalTime, 0.45);
+
+          ctx.save();
+          // Radiating background burst
+          const burstGrad = ctx.createRadialGradient(W/2, 700, 50, W/2, 700, 800);
+          burstGrad.addColorStop(0, 'rgba(47, 140, 255, 0.25)');
+          burstGrad.addColorStop(0.5, 'rgba(16, 185, 129, 0.15)');
+          burstGrad.addColorStop(1, 'transparent');
+          ctx.fillStyle = burstGrad;
+          ctx.fillRect(0, 0, W, H);
+
+          // Hero title
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 76px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.shadowColor = 'rgba(255, 138, 31, 0.6)';
+          ctx.shadowBlur = 30;
+          ctx.fillText('BOTH POWER', W/2, 340);
+          ctx.fillStyle = '#FF8A1F';
+          ctx.fillText('THE FUTURE', W/2, 430);
+          ctx.shadowBlur = 0;
+
+          // Side-by-side Dual Trophies
+          drawChipBox(ctx, W/2 - 220, 780, 360, 360, 'CPU', '#2F8CFF', '#0d2242', 4);
+          drawChipBox(ctx, W/2 + 220, 780, 360, 360, 'GPU', '#10B981', '#063327', 64);
+
+          // Final recap
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(100, 1160, 880, 200, 24);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#60a5fa';
+          ctx.font = '700 24px sans-serif';
+          ctx.fillText('CPU: Speed & Versatility', W/2, 1225);
+          ctx.fillStyle = '#34d399';
+          ctx.fillText('GPU: Scalability & Throughput', W/2, 1270);
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '400 21px sans-serif';
+          drawWrappedText(ctx, 'Together they power every smartphone, PC, supercomputer, and AI cluster.', W/2, 1310, 800, 28);
+
+          // Call to action button
+          const pulse = (Math.sin(t * 4) + 1) / 2;
+          ctx.fillStyle = '#2F8CFF';
+          ctx.shadowColor = '#2F8CFF';
+          ctx.shadowBlur = 15 * pulse;
+          ctx.beginPath();
+          ctx.roundRect(W/2 - 260, 1440, 520, 90, 45);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 30px sans-serif';
+          ctx.fillText('SUBSCRIBE & LEARN MORE', W/2, 1496);
+
+          drawVoBar(ctx, 'Both processors are essential. The CPU provides flexibility, the GPU delivers massive parallel power.');
+          ctx.restore();
+        }
+      }
+    ];
+
+    // Helper rendering components
+    function drawChipBox(ctx, cx, cy, w, h, label, glowColor, fillColor, coreCount) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Pins on all four sides
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 4;
+      const pinLength = 22;
+      for (let p = -w/2 + 20; p <= w/2 - 20; p += 25) {
+        ctx.beginPath();
+        // Top and bottom pins
+        ctx.moveTo(p, -h/2); ctx.lineTo(p, -h/2 - pinLength);
+        ctx.moveTo(p, h/2); ctx.lineTo(p, h/2 + pinLength);
+        ctx.stroke();
+      }
+      for (let p = -h/2 + 20; p <= h/2 - 20; p += 25) {
+        ctx.beginPath();
+        // Left and right pins
+        ctx.moveTo(-w/2, p); ctx.lineTo(-w/2 - pinLength, p);
+        ctx.moveTo(w/2, p); ctx.lineTo(w/2 + pinLength, p);
+        ctx.stroke();
+      }
+
+      // Main Chip Body
+      ctx.fillStyle = fillColor;
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.roundRect(-w/2, -h/2, w, h, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Internal Cores Representation
+      const cols = Math.ceil(Math.sqrt(coreCount));
+      const rows = Math.ceil(coreCount / cols);
+      const cw = (w * 0.7) / cols;
+      const ch = (h * 0.45) / rows;
+      const startX = - (w * 0.7) / 2;
+      const startY = - (h * 0.45) / 2 - 10;
+
+      ctx.fillStyle = glowColor;
+      ctx.globalAlpha = 0.6;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (r * cols + c >= coreCount) break;
+          ctx.fillRect(startX + c * cw + 2, startY + r * ch + 2, cw - 4, ch - 4);
+        }
+      }
+      ctx.globalAlpha = 1.0;
+
+      // Label
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 36px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, 0, h/2 - 35);
+
+      ctx.restore();
+    }
+
+    function drawDetailedCpu(ctx, cx, cy, size, t) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Heatspreader
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#2F8CFF';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = '#2F8CFF';
+      ctx.shadowBlur = 25;
+      ctx.beginPath();
+      ctx.roundRect(-size/2, -size/2, size, size, 24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // 8 Big Heavy Cores (2 x 4)
+      const coreW = 85;
+      const coreH = 110;
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 4; c++) {
+          const x = -190 + c * 98;
+          const y = -140 + r * 125;
+          const active = (Math.sin(t * 5 + c * 1.5 + r) > -0.2);
+
+          ctx.fillStyle = active ? '#2F8CFF' : '#0f172a';
+          ctx.strokeStyle = '#60a5fa';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(x, y, coreW, coreH, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = active ? '#FFFFFF' : '#64748b';
+          ctx.font = '600 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('CORE ' + (r*4 + c), x + coreW/2, y + coreH/2 + 6);
+        }
+      }
+
+      // Memory Cache Bank
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(-190, 120, 380, 70, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '600 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SHARED L3 CACHE (96 MB)', 0, 162);
+
+      ctx.restore();
+    }
+
+    function drawDetailedGpu(ctx, cx, cy, size, t) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // GPU Die
+      ctx.fillStyle = '#062d22';
+      ctx.strokeStyle = '#10B981';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = '#10B981';
+      ctx.shadowBlur = 25;
+      ctx.beginPath();
+      ctx.roundRect(-size/2, -size/2, size, size, 24);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // 144 Micro-cores (12 x 12 grid)
+      const gridSize = 12;
+      const cellSize = 30;
+      const start = - (gridSize * cellSize) / 2;
+
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          const x = start + c * cellSize;
+          const y = start + r * cellSize;
+          const active = (Math.sin(t * 7 + r * 1.8 + c * 2.3) > -0.3);
+
+          ctx.fillStyle = active ? '#10B981' : '#041f17';
+          ctx.fillRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
+        }
+      }
+
+      // GPU Label Banner
+      ctx.fillStyle = 'rgba(6, 45, 34, 0.95)';
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-200, size/2 - 60, 400, 50, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MASSIVE SHADER ARRAY', 0, size/2 - 28);
+
+      ctx.restore();
+    }
+
+    function drawStatCard(ctx, x, y, w, h, title, subtitle, color) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.font = '700 19px sans-serif';
+      ctx.textAlign = 'left';
+      drawWrappedText(ctx, title, x + 25, y + 45, w - 50, 24);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '600 21px sans-serif';
+      drawWrappedText(ctx, subtitle, x + 25, y + 84, w - 50, 28);
+      ctx.restore();
+    }
+
+    function drawVoBar(ctx, text) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 15, 26, 0.92)';
+      ctx.strokeStyle = '#253247';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(80, 1660, 920, 160, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#60a5fa';
+      ctx.font = '700 18px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('VOICEOVER SCRIPT', 120, 1705);
+
+      ctx.fillStyle = '#E2E8F0';
+      ctx.font = '400 23px sans-serif';
+      drawWrappedText(ctx, text, 120, 1746, 840, 32);
+      ctx.restore();
+    }
+
+    // Standardized animation contract object
+    const totalDuration = scenes.reduce((sum, s) => sum + s.duration, 0); // 51 seconds
+
+    window.__STUDIO_ANIMATION__ = {
+      duration: totalDuration,
+      scenes: scenes,
+      render: async function(targetCtx, time, frameNumber) {
+        const renderCtx = targetCtx || ctx;
+        const activeTotal = scenes.reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
+        const clampedTime = Math.max(0, Math.min(time, activeTotal));
+
+        // Find active scene deterministically
+        let elapsed = 0;
+        let activeScene = scenes[0];
+        let sceneTime = clampedTime;
+
+        for (let i = 0; i < scenes.length; i++) {
+          const sc = scenes[i];
+          if (clampedTime >= elapsed && clampedTime < elapsed + sc.duration) {
+            activeScene = sc;
+            sceneTime = clampedTime - elapsed;
+            break;
+          }
+          elapsed += sc.duration;
+          if (i === scenes.length - 1 && clampedTime >= elapsed) {
+            activeScene = sc;
+            sceneTime = sc.duration;
+          }
+        }
+
+        renderCtx.clearRect(0, 0, W, H);
+        await activeScene.draw(renderCtx, sceneTime, clampedTime);
+      }
+    };
+
+    // Expose scenes globally for backwards compatibility / scene inspector
+    window.scenes = scenes;
+    window.TOTAL_DURATION = totalDuration;
+
+    // Initial render at t = 0
+    window.__STUDIO_ANIMATION__.render(ctx, 0, 0);
+  </script>
+</body>
+</html>
